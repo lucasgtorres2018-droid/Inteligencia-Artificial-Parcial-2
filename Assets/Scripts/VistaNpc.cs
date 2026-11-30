@@ -36,7 +36,7 @@ public class VistaNpc : MonoBehaviour
         Vector3 origin = transform.position;
         target.y = origin.y; 
         Vector3 direction = target - origin;
-
+        Debug.DrawRay(origin, direction, Color.red);
         return !Physics.Raycast(origin, direction.normalized, direction.magnitude, obstacleMask);
     }
 

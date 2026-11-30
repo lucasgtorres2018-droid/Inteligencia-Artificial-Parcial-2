@@ -7,12 +7,17 @@ public static class PathfindingA
     public static List<NodeScript> FindPath(NodeScript start, NodeScript goal)
     {
         List<NodeScript> emptyPath = new List<NodeScript>();
+
         if (start == null || goal == null) return emptyPath;
 
         List<NodeScript> openList = new List<NodeScript> { start };
+
         HashSet<NodeScript> closedSet = new HashSet<NodeScript>();
+
         Dictionary<NodeScript, NodeScript> cameFrom = new Dictionary<NodeScript, NodeScript>();
+
         Dictionary<NodeScript, float> gScore = new Dictionary<NodeScript, float>();
+
         Dictionary<NodeScript, float> fScore = new Dictionary<NodeScript, float>();
 
         gScore[start] = 0f;
@@ -20,7 +25,7 @@ public static class PathfindingA
 
         while (openList.Count > 0)
         {
-            // 1. El nodo de Open con menor f
+            
             NodeScript current = openList[0];
             foreach (NodeScript node in openList)
             {
@@ -28,11 +33,11 @@ public static class PathfindingA
                     current = node;
             }
 
-            // 2. ¿Llegamos?
+           
             if (current == goal)
                 return ReconstructPath(cameFrom, current);
 
-            // 3. Lo pasamos a Closed y revisamos sus vecinos
+           
             openList.Remove(current);
             closedSet.Add(current);
 

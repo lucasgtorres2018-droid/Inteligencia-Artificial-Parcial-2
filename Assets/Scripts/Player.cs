@@ -11,8 +11,8 @@ public class Player : MonoBehaviour
         float horizontal = Input.GetAxisRaw("Horizontal");
         float vertical = Input.GetAxisRaw("Vertical");    
         Vector3 move = new Vector3(horizontal, 0f, vertical).normalized;
-        controller.Move(move * speed * Time.deltaTime);
+        controller.Move(-move * speed * Time.deltaTime);
         if (move != Vector3.zero)
-            transform.forward = -move;
+            transform.forward = move;
     }
 }

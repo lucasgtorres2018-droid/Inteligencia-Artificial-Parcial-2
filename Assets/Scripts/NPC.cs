@@ -4,7 +4,7 @@ using UnityEngine;
 public enum NPCState { Patrolling, Chasing, Searching, ReturningToPatrol }
 
 
-public class NPCController : MonoBehaviour
+public class NPC : MonoBehaviour
 {
     public Transform[] waypoints;
     public Transform player;
@@ -45,10 +45,10 @@ public class NPCController : MonoBehaviour
 
         switch (currentState)
         {
-            case NPCState.Patrolling: UpdatePatrolling(); break;
-            case NPCState.Chasing: UpdateChasing(); break;
-            case NPCState.Searching: UpdateSearching(); break;
-            case NPCState.ReturningToPatrol: UpdateReturning(); break;
+            case NPCState.Patrolling: Patrol(); break;
+            case NPCState.Chasing: Chase(); break;
+            case NPCState.Searching: Search(); break;
+            case NPCState.ReturningToPatrol: Return(); break;
         }
     }
 
@@ -60,7 +60,7 @@ public class NPCController : MonoBehaviour
         {
             case NPCState.Patrolling:
             case NPCState.ReturningToPatrol:
-                SetDestination(waypoints[Index].position);
+                SetDestiny(waypoints[Index].position);
                 break;
 
             case NPCState.Chasing:
@@ -71,21 +71,21 @@ public class NPCController : MonoBehaviour
 
             case NPCState.Searching:
                 searchTimer = 0f;
-                SetDestination(lastKnownPosition);
+                SetDestiny(lastKnownPosition);
                 break;
         }
     }
 
-    private void UpdatePatrolling()
+    private void Patrol()
     {
         if (FollowPath(VelocidadDePatrulleo))
         {
             Index = (Index + 1) % waypoints.Length;
-            SetDestination(waypoints[Index].position);
+            SetDestiny(waypoints[Index].position);
         }
     }
 
-    private void UpdateChasing()
+    private void Chase()
     {
         if (fov.IsInFOV(player.position))
         {
@@ -102,7 +102,7 @@ public class NPCController : MonoBehaviour
         else ChangeState(NPCState.Searching);
     }
 
-    private void UpdateSearching()
+    private void Search()
     {
       
         if (!FollowPath(VelocidadDePersecucion)) return;
@@ -114,7 +114,7 @@ public class NPCController : MonoBehaviour
             ChangeState(NPCState.ReturningToPatrol);
     }
 
-    private void UpdateReturning()
+    private void Return()
     {
         if (FollowPath(VelocidadDePatrulleo))
         {
@@ -122,7 +122,6 @@ public class NPCController : MonoBehaviour
             ChangeState(NPCState.Patrolling);
         }
     }
-
 
     public void ReceiveAlert(Vector3 playerPosition)
     {
@@ -135,7 +134,7 @@ public class NPCController : MonoBehaviour
         ChangeState(NPCState.Searching);
     }
 
-    private void SetDestination(Vector3 target)
+    private void SetDestiny(Vector3 target)
     {
         target.y = transform.position.y;
         destination = target;
@@ -158,7 +157,6 @@ public class NPCController : MonoBehaviour
             path.Add(point);
         }
         path.Add(target);
-
 
         while (path.Count >= 2 && fov.HasLineOfSight(path[1]))
             path.RemoveAt(0);
@@ -195,10 +193,7 @@ public class NPCController : MonoBehaviour
             Quaternion look = Quaternion.LookRotation(direction);
             transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
         }
-
         transform.position = Vector3.MoveTowards(transform.position, target, speed * Time.deltaTime);
     }
 
-
- 
 }

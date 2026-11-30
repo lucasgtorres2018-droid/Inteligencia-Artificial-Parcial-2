@@ -6,23 +6,23 @@ public class Alertador : MonoBehaviour
 {
     public static Alertador Instance { get; private set; }
 
-    private readonly List<NPCController> npcs = new List<NPCController>();
+    private readonly List<NPC> npcs = new List<NPC>();
 
     private void Awake()
     {
         Instance = this;
     }
 
-    public void add(NPCController npc)
+    public void add(NPC npc)
     {
         if (!npcs.Contains(npc))
             npcs.Add(npc);
     }
 
    
-    public void AlertAll(Vector3 playerPosition, NPCController alerter)
+    public void AlertAll(Vector3 playerPosition, NPC alerter)
     {
-        foreach (NPCController npc in npcs)
+        foreach (NPC npc in npcs)
         {
             if (npc != alerter)
                 npc.ReceiveAlert(playerPosition);

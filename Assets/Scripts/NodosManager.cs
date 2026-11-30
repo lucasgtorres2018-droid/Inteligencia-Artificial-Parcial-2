@@ -15,6 +15,7 @@ public class NodosManager : MonoBehaviour
     private void Awake()
     {
         Instance = this;
+        nodes.AddRange(FindObjectsByType<NodeScript>(FindObjectsSortMode.None));
     }
 
     public NodeScript GetClosestNode(Vector3 position)
