@@ -6,9 +6,9 @@ public static class PathfindingA
 {
     public static List<NodeScript> FindPath(NodeScript start, NodeScript goal)
     {
-        List<NodeScript> emptyPath = new List<NodeScript>();
+        List<NodeScript> Vacio = new List<NodeScript>();
 
-        if (start == null || goal == null) return emptyPath;
+        if (start == null || goal == null) return Vacio;
 
         List<NodeScript> openList = new List<NodeScript> { start };
 
@@ -16,12 +16,12 @@ public static class PathfindingA
 
         Dictionary<NodeScript, NodeScript> cameFrom = new Dictionary<NodeScript, NodeScript>();
 
-        Dictionary<NodeScript, float> gScore = new Dictionary<NodeScript, float>();
+        Dictionary<NodeScript, float> PuntosA = new Dictionary<NodeScript, float>();
 
-        Dictionary<NodeScript, float> fScore = new Dictionary<NodeScript, float>();
+        Dictionary<NodeScript, float> PuntosB = new Dictionary<NodeScript, float>();
 
-        gScore[start] = 0f;
-        fScore[start] = Heuristic(start, goal);
+        PuntosA[start] = 0f;
+        PuntosB[start] = funcion(start, goal);
 
         while (openList.Count > 0)
         {
@@ -29,7 +29,7 @@ public static class PathfindingA
             NodeScript current = openList[0];
             foreach (NodeScript node in openList)
             {
-                if (fScore[node] < fScore[current])
+                if (PuntosB[node] < PuntosB[current])
                     current = node;
             }
 
@@ -45,13 +45,13 @@ public static class PathfindingA
             {
                 if (neighbor == null || closedSet.Contains(neighbor)) continue;
 
-                float tentativeG = gScore[current] + Distance(current, neighbor);
+                float tentativeG = PuntosA[current] + Distancia(current, neighbor);
 
-                if (!gScore.ContainsKey(neighbor) || tentativeG < gScore[neighbor])
+                if (!PuntosA.ContainsKey(neighbor) || tentativeG < PuntosA[neighbor])
                 {
                     cameFrom[neighbor] = current;
-                    gScore[neighbor] = tentativeG;
-                    fScore[neighbor] = tentativeG + Heuristic(neighbor, goal);
+                    PuntosA[neighbor] = tentativeG;
+                    PuntosB[neighbor] = tentativeG + funcion(neighbor, goal);
 
                     if (!openList.Contains(neighbor))
                         openList.Add(neighbor);
@@ -59,15 +59,15 @@ public static class PathfindingA
             }
         }
 
-        return emptyPath;
+        return Vacio;
     }
 
-    private static float Heuristic(NodeScript a, NodeScript b)
+    private static float funcion(NodeScript a, NodeScript b)
     {
-        return Distance(a, b);
+        return Distancia(a, b);
     }
 
-    private static float Distance(NodeScript a, NodeScript b)
+    private static float Distancia(NodeScript a, NodeScript b)
     {
         return Vector3.Distance(a.transform.position, b.transform.position);
     }
