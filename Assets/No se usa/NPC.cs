@@ -150,7 +150,7 @@ public class NPC : MonoBehaviour
         NodeScript startNode = NodosManager.Instance.GetClosestNode(transform.position);
         NodeScript endNode = NodosManager.Instance.GetClosestNode(target);
 
-        foreach (NodeScript node in global::PathfindingA.FindPath(startNode, endNode))
+        foreach (NodeScript node in global::PathfindingTheta.FindPath(startNode, endNode))
         {
             Vector3 point = node.transform.position;
             point.y = transform.position.y;

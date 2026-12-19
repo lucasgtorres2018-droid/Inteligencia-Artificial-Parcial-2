@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 
-public static class PathfindingA
+public static class PathfindingTheta
 {
     public static List<NodeScript> FindPath(NodeScript start, NodeScript goal)
     {
@@ -11,13 +11,9 @@ public static class PathfindingA
         if (start == null || goal == null) return Vacio;
 
         List<NodeScript> openList = new List<NodeScript> { start };
-
         HashSet<NodeScript> closedSet = new HashSet<NodeScript>();
-
         Dictionary<NodeScript, NodeScript> cameFrom = new Dictionary<NodeScript, NodeScript>();
-
         Dictionary<NodeScript, float> PuntosA = new Dictionary<NodeScript, float>();
-
         Dictionary<NodeScript, float> PuntosB = new Dictionary<NodeScript, float>();
 
         PuntosA[start] = 0f;
@@ -25,7 +21,6 @@ public static class PathfindingA
 
         while (openList.Count > 0)
         {
-            
             NodeScript current = openList[0];
             foreach (NodeScript node in openList)
             {
@@ -33,23 +28,36 @@ public static class PathfindingA
                     current = node;
             }
 
-           
             if (current == goal)
                 return ReconstructPath(cameFrom, current);
 
-           
             openList.Remove(current);
             closedSet.Add(current);
+
+            
+            NodeScript parent = cameFrom.ContainsKey(current) ? cameFrom[current] : null;
 
             foreach (NodeScript neighbor in current.neighbors)
             {
                 if (neighbor == null || closedSet.Contains(neighbor)) continue;
 
-                float tentativeG = PuntosA[current] + Distancia(current, neighbor);
+                NodeScript newParent;
+                float tentativeG;
+
+                if (parent != null && NodosManager.Instance.ClearPath(parent.transform.position, neighbor.transform.position))
+                {
+                    newParent = parent;
+                    tentativeG = PuntosA[parent] + Distancia(parent, neighbor);
+                }
+                else
+                {
+                    newParent = current;
+                    tentativeG = PuntosA[current] + Distancia(current, neighbor);
+                }
 
                 if (!PuntosA.ContainsKey(neighbor) || tentativeG < PuntosA[neighbor])
                 {
-                    cameFrom[neighbor] = current;
+                    cameFrom[neighbor] = newParent;
                     PuntosA[neighbor] = tentativeG;
                     PuntosB[neighbor] = tentativeG + funcion(neighbor, goal);
 
