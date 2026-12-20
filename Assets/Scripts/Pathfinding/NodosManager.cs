@@ -9,11 +9,8 @@ public class NodosManager : MonoBehaviour
     public LayerMask obstacleMask;
     public float maxConnectionDistance = 16f;
 
-    [Tooltip("0 = raycast simple. Mayor a 0 = SphereCast, para que los caminos no rocen las esquinas de las paredes.")]
     public float agentRadius = 0f;
-
-    [Tooltip("Si esta activo, los vecinos se calculan solos al iniciar (pisa los que hayas puesto a mano).")]
-    public bool autoConnect = true;
+    
 
     private List<NodeScript> nodes = new List<NodeScript>();
 
@@ -21,9 +18,7 @@ public class NodosManager : MonoBehaviour
     {
         Instance = this;
         nodes.AddRange(FindObjectsByType<NodeScript>(FindObjectsSortMode.None));
-
-        if (autoConnect)
-            ConnectNodes();
+        ConnectNodes();
     }
 
     private void ConnectNodes()
@@ -80,8 +75,6 @@ public class NodosManager : MonoBehaviour
         return nodes[Random.Range(0, nodes.Count)];
     }
 
-    /// Nodo cercano que mas lejos queda de la amenaza (y mejor si la amenaza no lo ve).
-    /// Solo considera nodos mas lejanos a la amenaza de lo que estoy yo. Devuelve null si no hay ninguno.
     public NodeScript GetFleeNode(Vector3 from, Vector3 threat, float searchRadius, float hiddenBonus, float travelPenalty = 0.3f)
     {
         NodeScript best = null;
@@ -99,8 +92,6 @@ public class NodosManager : MonoBehaviour
             if (threatDistance <= fromThreat) continue;
 
             float score = threatDistance - travel * travelPenalty;
-
-            // Bonus: la amenaza no tiene linea de vista a este nodo (queda detras de una pared)
             if (!ClearPath(threat, p)) score += hiddenBonus;
 
             if (score > bestScore)

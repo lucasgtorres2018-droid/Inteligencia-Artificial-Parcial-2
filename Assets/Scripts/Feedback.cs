@@ -5,28 +5,20 @@ using UnityEngine;
 [RequireComponent(typeof(Unit))]
 public class UnitFeedback : MonoBehaviour
 {
-    [Header("Etiqueta de estado")]
+
     public bool showLabel = true;
     public float heightOffset = 2.2f;
     public float labelOffset = 14f;
 
-    [Header("Barra de vida")]
     public bool showHealthBar = true;
     public float barWidth = 60f;
     public float barHeight = 7f;
 
-    [Header("Destellos")]
     public bool flashEnabled = true;
     public float flashDuration = 0.2f;
     public Color attackFlashColor = Color.yellow;
     public Color hitFlashColor = Color.white;
 
-    [Header("Animator (opcional)")]
-    [Tooltip("Si tu modelo tiene Animator, se completa solo. Se usan solo los parametros que existan.")]
-    public Animator animator;
-    public string speedParam = "Speed";
-    public string attackTrigger = "Attack";
-    public string hitTrigger = "Hit";
 
     private Unit unit;
     private Leader leader;
@@ -51,23 +43,14 @@ public class UnitFeedback : MonoBehaviour
         rend = GetComponentInChildren<Renderer>();
         cam = Camera.main;
 
-        if (animator == null) animator = GetComponentInChildren<Animator>();
-
         unit.OnDamaged += HandleDamaged;
         unit.OnAttacked += HandleAttacked;
     }
 
     private void Start()
     {
-        // Unit ya pinto la unidad del color de su equipo en Awake
         if (rend != null) baseColor = rend.material.color;
         lastPosition = transform.position;
-
-        if (animator != null && animator.runtimeAnimatorController != null)
-        {
-            foreach (AnimatorControllerParameter p in animator.parameters)
-                animatorParams.Add(p.name);
-        }
     }
 
     private void OnDestroy()
@@ -88,13 +71,11 @@ public class UnitFeedback : MonoBehaviour
     private void HandleDamaged(Unit attacker)
     {
         StartFlash(hitFlashColor);
-        SetTrigger(hitTrigger);
     }
 
     private void HandleAttacked(Unit target)
     {
         StartFlash(attackFlashColor);
-        SetTrigger(attackTrigger);
     }
 
     private void StartFlash(Color color)
@@ -117,7 +98,7 @@ public class UnitFeedback : MonoBehaviour
 
     private void UpdateAnimator()
     {
-        if (animator == null || animatorParams.Count == 0) return;
+ 
 
         float dt = Time.deltaTime;
         if (dt > 0f)
@@ -127,17 +108,7 @@ public class UnitFeedback : MonoBehaviour
         }
         lastPosition = transform.position;
 
-        if (animatorParams.Contains(speedParam))
-            animator.SetFloat(speedParam, smoothSpeed);
     }
-
-    private void SetTrigger(string trigger)
-    {
-        if (animator != null && animatorParams.Contains(trigger))
-            animator.SetTrigger(trigger);
-    }
-
-    // ---------- Estado (texto y color) ----------
 
     private void GetStateInfo(out string text, out Color color)
     {
@@ -165,8 +136,6 @@ public class UnitFeedback : MonoBehaviour
             }
         }
     }
-
-    // ---------- UI en pantalla ----------
 
     private void OnGUI()
     {
@@ -219,8 +188,6 @@ public class UnitFeedback : MonoBehaviour
         }
 
         Rect rect = new Rect(x - 100f, y - 10f, 200f, 20f);
-
-        // Sombra para que se lea sobre cualquier fondo
         GUI.color = Color.black;
         GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), text, style);
 

@@ -1,71 +1,47 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-
 public enum BoidState { Follow, Chase, Attack, Flee }
 
 
-[RequireComponent(typeof(VistaNpc))]
-[RequireComponent(typeof(Unit))]
 public class Boid : MonoBehaviour
 {
     public static readonly List<Boid> All = new List<Boid>();
-
-    [Header("Lider")]
     public Leader leader;
 
-    [Header("Movimiento")]
     public float speed = 6f;
-    public float turnSpeed = 10f;
+    [SerializeField] float turnSpeed = 10f;
     public float arriveDistance = 0.3f;
-
-    [Header("Leader Following (Arrive)")]
-    [Tooltip("A esta distancia del lider el boid se frena.")]
     public float stopDistance = 2.5f;
-    [Tooltip("Desde esta distancia empieza a frenar suave.")]
     public float slowDistance = 6f;
 
-    [Header("Separation (solo aliados)")]
     public float separationRadius = 1.5f;
     [Range(0f, 3f)] public float separationWeight = 1.5f;
-
-    [Header("Obstacle Avoidance")]
     public ObstacleAvoidance avoidance = new ObstacleAvoidance();
+    
 
-    [Header("Pathfinding")]
-    [Tooltip("Cada cuanto puede recalcular el camino.")]
-    public float repathInterval = 0.5f;
-    [Tooltip("El objetivo tiene que haberse movido al menos esto para recalcular.")]
-    public float repathMinMove = 1f;
-
-    [Header("Paredes")]
-    public float wallMargin = 0.5f;
-
-    [Header("FSM")]
     public BoidState currentState = BoidState.Follow;
     public float chaseSpeed = 6.5f;
-    [Tooltip("Si la vida baja de este porcentaje, huye.")]
-    [Range(0f, 1f)] public float fleeHealthPercent = 0.3f;
-    [Tooltip("Cuando recupera este porcentaje de vida, vuelve a seguir al lider.")]
-    [Range(0f, 1f)] public float recoverHealthPercent = 0.6f;
-    [Tooltip("No persigue enemigos si esta mas lejos que esto de su lider.")]
-    public float chaseLeash = 15f;
-    public float leashCooldown = 2f;
 
-    [Header("Huida")]
-    public float fleeSpeed = 7f;
-    public float fleeSearchRadius = 25f;
-    public float hiddenBonus = 8f;
-    [Tooltip("Si el enemigo esta mas cerca que esto del nodo elegido, elige otro.")]
-    public float minSafeDistance = 8f;
-    public float fleeRepickInterval = 1f;
+    [Range(0f, 1f)] public float fleeHealthPercent = 0.3f;
+    [Range(0f, 1f)] public float recoverHealthPercent = 0.6f;
+
+    [HideInInspector] public float chaseLeash = 15f;
+    [HideInInspector] public float leashCooldown = 2f;
+    [HideInInspector] public float fleeSpeed = 7f;
+    [HideInInspector] public float fleeSearchRadius = 25f;
+    [HideInInspector] public float hiddenBonus = 8f;
+    [HideInInspector] public float minSafeDistance = 8f;
+    [HideInInspector] public float fleeRepickInterval = 1f;
+    [HideInInspector] public float repathIntervalo = 0.5f;
+    [HideInInspector] public float repathMinMove = 1f;
+    [HideInInspector] public float Margen = 0.5f;
 
     private FSM<BoidState> fsm;
     private Unit unit;
     private VistaNpc fov;
     private PathMover mover;
 
-    // Lo que usan los estados
     public Unit Unit => unit;
     public VistaNpc Fov => fov;
     public PathMover Mover => mover;
@@ -78,7 +54,6 @@ public class Boid : MonoBehaviour
         fov = GetComponent<VistaNpc>();
         mover = new PathMover(transform, fov, arriveDistance);
 
-        unit.autoAttack = false;
         unit.OnDamaged += HandleDamaged;
 
         fsm = new FSM<BoidState>();
@@ -98,21 +73,11 @@ public class Boid : MonoBehaviour
         if (!All.Contains(this)) All.Add(this);
     }
 
-    private void OnDisable()
-    {
-        All.Remove(this);
-    }
-
-    private void OnDestroy()
-    {
-        if (unit != null) unit.OnDamaged -= HandleDamaged;
-    }
+    
 
     private void Update()
     {
         if (unit.IsDead) return;
-
-        // Su propia vida va antes que la de su batallon
         if (currentState != BoidState.Flee && unit.HealthPercent <= fleeHealthPercent)
             SetState(BoidState.Flee);
 
@@ -129,16 +94,12 @@ public class Boid : MonoBehaviour
     {
         if (attacker == null || attacker.IsDead) return;
         if (currentState != BoidState.Follow) return;
-        if (Time.time < IgnoreEnemiesUntil || !WithinLeash()) return;
+        if (Time.time < IgnoreEnemiesUntil || !Correa()) return;
 
-        // Me pegaron y no lo veia: voy hacia el agresor
         LastKnownPos = attacker.transform.position;
         SetState(BoidState.Chase);
     }
 
-    // ---------- Huida ----------
-
-    /// Amenaza = enemigo visible, o si no el ultimo que me pego hace poco.
     public bool TryGetThreat(out Vector3 position, out Unit visible)
     {
         visible = unit.FindVisibleEnemy();
@@ -159,7 +120,6 @@ public class Boid : MonoBehaviour
         return false;
     }
 
-    /// Elige el nodo mas conveniente para huir y arma el camino. Devuelve false si no hay.
     public bool TryPickFleeNode(Vector3 threat, out Vector3 point)
     {
         point = Vector3.zero;
@@ -170,8 +130,6 @@ public class Boid : MonoBehaviour
         point = node.transform.position;
         return mover.GoTo(point);
     }
-
-    // ---------- Separation ----------
 
     private Vector3 Separation()
     {
@@ -199,7 +157,6 @@ public class Boid : MonoBehaviour
 
         if (distance < 0.001f)
         {
-            // Estan justo encima: empujo en una direccion al azar
             Vector2 random = Random.insideUnitCircle.normalized;
             force += new Vector3(random.x, 0f, random.y);
             return;
@@ -208,9 +165,7 @@ public class Boid : MonoBehaviour
         force += away.normalized * (1f - distance / separationRadius);
     }
 
-    // ---------- Movimiento ----------
-
-    public bool WithinLeash()
+    public bool Correa()
     {
         if (leader == null) return true;
         return FlatDistance(transform.position, leader.transform.position) <= chaseLeash;
@@ -218,15 +173,10 @@ public class Boid : MonoBehaviour
 
     public void Move(Vector3 steer, float moveSpeed)
     {
-        // Direccion deseada = steering + separacion, esquivando obstaculos chicos
         Vector3 desired = Avoid(steer + Separation() * separationWeight);
-
-        // Si me empuja contra una pared, pruebo sin la separacion
         if (Blocked(desired, moveSpeed))
         {
             desired = Avoid(steer);
-
-            // Y si tambien, sigo con la direccion original sin desvio
             if (Blocked(desired, moveSpeed))
                 desired = steer;
         }
@@ -239,8 +189,6 @@ public class Boid : MonoBehaviour
         Face(transform.position + direction);
         transform.position += direction * step;
     }
-
-    /// Limita la magnitud a 1 y aplica Obstacle Avoidance.
     private Vector3 Avoid(Vector3 desired)
     {
         desired.y = 0f;
@@ -251,7 +199,7 @@ public class Boid : MonoBehaviour
     private bool Blocked(Vector3 desired, float moveSpeed)
     {
         if (desired.sqrMagnitude < 0.0001f) return false;
-        float distance = desired.magnitude * moveSpeed * Time.deltaTime + wallMargin;
+        float distance = desired.magnitude * moveSpeed * Time.deltaTime + Margen;
         return Physics.Raycast(transform.position, desired.normalized, distance, fov.obstacleMask);
     }
 
@@ -285,5 +233,15 @@ public class Boid : MonoBehaviour
             Vector3 from = i == 0 ? transform.position : mover.Path[i - 1];
             Gizmos.DrawLine(from, mover.Path[i]);
         }
+    }
+
+    private void OnDisable()
+    {
+        All.Remove(this);
+    }
+
+    private void OnDestroy()
+    {
+        if (unit != null) unit.OnDamaged -= HandleDamaged;
     }
 }

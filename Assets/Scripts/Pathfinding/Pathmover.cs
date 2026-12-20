@@ -1,8 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-
-/// Logica de caminos compartida: voy derecho si tengo Line of Sight, si no uso Theta*.
 public class PathMover
 {
     private readonly Transform self;
@@ -28,12 +26,9 @@ public class PathMover
         usingPathfinding = false;
     }
 
-    /// Arma el camino hacia target. Devuelve false si no hay camino (y deja el anterior como estaba).
     public bool GoTo(Vector3 target)
     {
         target.y = self.position.y;
-
-        // Line of Sight directo
         if (fov.HasLineOfSight(target))
         {
             destination = target;
@@ -43,7 +38,6 @@ public class PathMover
             return true;
         }
 
-        // Hay una pared en el medio: Theta*
         NodeScript startNode = NodosManager.Instance.GetClosestNode(self.position);
         NodeScript endNode = NodosManager.Instance.GetClosestNode(target);
         List<NodeScript> nodePath = PathfindingTheta.FindPath(startNode, endNode);
@@ -61,19 +55,15 @@ public class PathMover
             path.Add(point);
         }
         path.Add(target);
-
         while (path.Count >= 2 && fov.HasLineOfSight(path[1]))
             path.RemoveAt(0);
-
         return true;
     }
 
-    /// Direccion (plana y normalizada) hacia el proximo punto. Vector3.zero si no hay camino o ya llegue.
     public Vector3 NextDirection()
     {
         if (path.Count == 0) return Vector3.zero;
 
-        // Si en el camino ya veo el destino final, voy directo
         if (usingPathfinding && fov.HasLineOfSight(destination))
         {
             usingPathfinding = false;
@@ -81,7 +71,6 @@ public class PathMover
             path.Add(destination);
         }
 
-        // Saco los puntos del principio que ya no hacen falta
         while (path.Count >= 2 && fov.HasLineOfSight(path[1]))
             path.RemoveAt(0);
 
@@ -96,10 +85,8 @@ public class PathMover
                 path.RemoveAt(0);
                 continue;
             }
-
             return direction.normalized;
         }
-
         return Vector3.zero;
     }
 }

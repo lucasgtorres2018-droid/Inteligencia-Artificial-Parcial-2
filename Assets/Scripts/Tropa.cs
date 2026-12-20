@@ -11,36 +11,26 @@ public class Unit : MonoBehaviour
 {
     public static readonly List<Unit> All = new List<Unit>();
 
-    [Header("Equipo")]
+
     public TeamId team;
-    public bool tintByTeam = true;
 
-    [Header("Vida")]
-    public float maxHealth = 100f;
+    [SerializeField] float MaxHealth = 100f;
     [SerializeField] private float health;
-    [Tooltip("Vida que recupera por segundo cuando no recibio dano hace un rato. 0 = sin regeneracion.")]
-    public float regenPerSecond = 3f;
-    public float regenDelay = 3f;
+    [SerializeField] float Regen = 3f;
+    float regenDelay = 3f;
 
-    [Header("Ataque")]
-    public float attackDamage = 10f;
-    public float attackRange = 2f;
-    public float attackCooldown = 1f;
-
-    [Header("Test")]
-    [Tooltip("Temporal: ataca solo a un enemigo visto y al alcance. Lo apagan las FSM de Leader y Boid.")]
-    public bool autoAttack = false;
-    public bool logDamage = false;
+     float attackDamage = 10f;
+     float attackRange = 2f;
+     float attackCooldown = 1f;
 
     public float Health => health;
-    public float HealthPercent => health / maxHealth;
+    public float HealthPercent => health / MaxHealth;
     public bool IsDead { get; private set; }
     public Unit LastAttacker { get; private set; }
     public float LastDamageTime { get; private set; } = -999f;
 
     public event Action<Unit> OnDied;
     public event Action<Unit> OnDamaged;
-    /// Se dispara cuando esta unidad ataca. El parametro es el objetivo.
     public event Action<Unit> OnAttacked;
 
     private VistaNpc fov;
@@ -49,14 +39,7 @@ public class Unit : MonoBehaviour
     private void Awake()
     {
         fov = GetComponent<VistaNpc>();
-        health = maxHealth;
-
-        if (tintByTeam)
-        {
-            Renderer rend = GetComponentInChildren<Renderer>();
-            if (rend != null)
-                rend.material.color = team == TeamId.Red ? Color.red : Color.blue;
-        }
+        health = MaxHealth;
     }
 
     private void OnEnable()
@@ -73,20 +56,11 @@ public class Unit : MonoBehaviour
     {
         if (IsDead) return;
 
-        if (regenPerSecond > 0f && health < maxHealth && Time.time - LastDamageTime >= regenDelay)
-            health = Mathf.Min(maxHealth, health + regenPerSecond * Time.deltaTime);
+        if (Regen > 0f && health < MaxHealth && Time.time - LastDamageTime >= regenDelay)
+            health = Mathf.Min(MaxHealth, health + Regen * Time.deltaTime);
 
-        if (autoAttack)
-        {
-            Unit enemy = FindVisibleEnemy();
-            if (enemy != null)
-                TryAttack(enemy);
-        }
     }
 
-    // ---------- Deteccion ----------
-
-    /// Enemigo vivo mas cercano que este dentro del FoV (rango + angulo + linea de vista).
     public Unit FindVisibleEnemy()
     {
         Unit best = null;
@@ -109,8 +83,6 @@ public class Unit : MonoBehaviour
 
         return best;
     }
-
-    // ---------- Combate ----------
 
     public bool InAttackRange(Unit target)
     {
@@ -143,15 +115,11 @@ public class Unit : MonoBehaviour
         LastDamageTime = Time.time;
         if (attacker != null) LastAttacker = attacker;
 
-        if (logDamage)
-            Debug.Log($"{name} ({team}) recibio {amount} de {(attacker != null ? attacker.name : "?")} -> vida {health}/{maxHealth}");
-
         if (health <= 0f)
         {
             Die();
             return;
         }
-
         OnDamaged?.Invoke(attacker);
     }
 
