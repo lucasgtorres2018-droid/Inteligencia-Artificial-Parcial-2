@@ -30,7 +30,7 @@ public class Unit : MonoBehaviour
     [Header("Test")]
     [Tooltip("Temporal: ataca solo a un enemigo visto y al alcance. Lo apagan las FSM de Leader y Boid.")]
     public bool autoAttack = false;
-    public bool logDamage = true;
+    public bool logDamage = false;
 
     public float Health => health;
     public float HealthPercent => health / maxHealth;
@@ -40,6 +40,8 @@ public class Unit : MonoBehaviour
 
     public event Action<Unit> OnDied;
     public event Action<Unit> OnDamaged;
+    /// Se dispara cuando esta unidad ataca. El parametro es el objetivo.
+    public event Action<Unit> OnAttacked;
 
     private VistaNpc fov;
     private float nextAttackTime;
@@ -127,6 +129,7 @@ public class Unit : MonoBehaviour
         if (!CanAttack(target)) return false;
 
         nextAttackTime = Time.time + attackCooldown;
+        OnAttacked?.Invoke(target);
         target.TakeDamage(attackDamage, this);
         Debug.DrawLine(transform.position, target.transform.position, Color.red, 0.2f);
         return true;

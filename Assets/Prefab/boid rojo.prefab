@@ -14,7 +14,8 @@ GameObject:
   - component: {fileID: 1135095931525044518}
   - component: {fileID: 1519353021298682019}
   - component: {fileID: 7528718996702795145}
-  - component: {fileID: 4879577416751798482}
+  - component: {fileID: 6133948328348850955}
+  - component: {fileID: 4161049675631836609}
   m_Layer: 0
   m_Name: boid rojo
   m_TagString: Untagged
@@ -173,7 +174,19 @@ MonoBehaviour:
   hiddenBonus: 8
   minSafeDistance: 8
   fleeRepickInterval: 1
---- !u!114 &4879577416751798482
+--- !u!114 &6133948328348850955
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3360004417496887274}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0ba5b6292eb5a74a8d666f347eafb40, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &4161049675631836609
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -194,5 +207,5 @@ MonoBehaviour:
   attackDamage: 10
   attackRange: 2
   attackCooldown: 1
-  autoAttack: 0
-  logDamage: 1
+  autoAttack: 1
+  logDamage: 0

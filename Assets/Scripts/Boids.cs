@@ -60,17 +60,17 @@ public class Boid : MonoBehaviour
     public float minSafeDistance = 8f;
     public float fleeRepickInterval = 1f;
 
+    private FSM<BoidState> fsm;
     private Unit unit;
     private VistaNpc fov;
     private PathMover mover;
 
-    private Vector3 lastKnownPos;
-    private Vector3 lastPathTarget;
-    private Vector3 fleeTarget;
-    private bool haveFleeTarget;
-    private float repathTimer;
-    private float fleeRepickTimer;
-    private float ignoreEnemiesUntil;
+    // Lo que usan los estados
+    public Unit Unit => unit;
+    public VistaNpc Fov => fov;
+    public PathMover Mover => mover;
+    public Vector3 LastKnownPos { get; set; }
+    public float IgnoreEnemiesUntil { get; set; }
 
     private void Awake()
     {
@@ -80,6 +80,17 @@ public class Boid : MonoBehaviour
 
         unit.autoAttack = false;
         unit.OnDamaged += HandleDamaged;
+
+        fsm = new FSM<BoidState>();
+        fsm.AddState(BoidState.Follow, new BoidFollow(this));
+        fsm.AddState(BoidState.Chase, new BoidChase(this));
+        fsm.AddState(BoidState.Attack, new BoidAttack(this));
+        fsm.AddState(BoidState.Flee, new BoidFlee(this));
+    }
+
+    private void Start()
+    {
+        SetState(BoidState.Follow);
     }
 
     private void OnEnable()
@@ -103,187 +114,32 @@ public class Boid : MonoBehaviour
 
         // Su propia vida va antes que la de su batallon
         if (currentState != BoidState.Flee && unit.HealthPercent <= fleeHealthPercent)
-            ChangeState(BoidState.Flee);
+            SetState(BoidState.Flee);
 
-        switch (currentState)
-        {
-            case BoidState.Follow: UpdateFollow(); break;
-            case BoidState.Chase: UpdateChase(); break;
-            case BoidState.Attack: UpdateAttack(); break;
-            case BoidState.Flee: UpdateFlee(); break;
-        }
+        fsm.StateUpdate();
     }
 
-    // ---------- FSM ----------
-
-    private void ChangeState(BoidState newState)
+    public void SetState(BoidState newState)
     {
         currentState = newState;
-
-        switch (newState)
-        {
-            case BoidState.Follow:
-                mover.Clear();
-                repathTimer = 0f;
-                break;
-
-            case BoidState.Chase:
-                repathTimer = repathInterval;
-                mover.GoTo(lastKnownPos);
-                break;
-
-            case BoidState.Flee:
-                mover.Clear();
-                haveFleeTarget = false;
-                fleeRepickTimer = fleeRepickInterval;
-                if (TryGetThreat(out Vector3 threat, out _))
-                    PickFleeNode(threat);
-                break;
-        }
-    }
-
-    private void UpdateFollow()
-    {
-        if (Time.time >= ignoreEnemiesUntil && WithinLeash())
-        {
-            Unit enemy = unit.FindVisibleEnemy();
-            if (enemy != null)
-            {
-                lastKnownPos = enemy.transform.position;
-                ChangeState(BoidState.Chase);
-                return;
-            }
-        }
-
-        FollowLeader();
-    }
-
-    private void UpdateChase()
-    {
-        if (!WithinLeash())
-        {
-            ignoreEnemiesUntil = Time.time + leashCooldown;
-            ChangeState(BoidState.Follow);
-            return;
-        }
-
-        Unit visible = unit.FindVisibleEnemy();
-
-        if (visible != null)
-        {
-            lastKnownPos = visible.transform.position;
-
-            if (unit.InAttackRange(visible))
-            {
-                ChangeState(BoidState.Attack);
-                return;
-            }
-
-            repathTimer -= Time.deltaTime;
-            if (repathTimer <= 0f)
-            {
-                repathTimer = repathInterval;
-                mover.GoTo(lastKnownPos);
-            }
-        }
-
-        Vector3 direction = mover.NextDirection();
-
-        if (direction.sqrMagnitude < 0.0001f)
-        {
-            // Llegue a donde lo vi y no hay nadie: vuelvo con el lider
-            if (visible == null) ChangeState(BoidState.Follow);
-            return;
-        }
-
-        Move(direction, chaseSpeed);
-    }
-
-    private void UpdateAttack()
-    {
-        if (!WithinLeash())
-        {
-            ignoreEnemiesUntil = Time.time + leashCooldown;
-            ChangeState(BoidState.Follow);
-            return;
-        }
-
-        Unit enemy = unit.FindVisibleEnemy();
-
-        if (enemy == null)
-        {
-            ChangeState(BoidState.Chase);
-            return;
-        }
-
-        lastKnownPos = enemy.transform.position;
-
-        if (!unit.InAttackRange(enemy))
-        {
-            ChangeState(BoidState.Chase);
-            return;
-        }
-
-        Face(enemy.transform.position);
-        unit.TryAttack(enemy);
-    }
-
-    private void UpdateFlee()
-    {
-        // Ya me recupere: vuelvo con el lider
-        if (unit.HealthPercent >= recoverHealthPercent)
-        {
-            ChangeState(BoidState.Follow);
-            return;
-        }
-
-        bool hasThreat = TryGetThreat(out Vector3 threat, out Unit visible);
-        fleeRepickTimer -= Time.deltaTime;
-
-        Vector3 direction = mover.NextDirection();
-        bool arrived = direction.sqrMagnitude < 0.0001f;
-
-        if (hasThreat && fleeRepickTimer <= 0f)
-        {
-            bool unsafeSpot = !haveFleeTarget || FlatDistance(fleeTarget, threat) < minSafeDistance;
-
-            if (arrived || unsafeSpot)
-            {
-                fleeRepickTimer = fleeRepickInterval;
-                PickFleeNode(threat);
-                direction = mover.NextDirection();
-            }
-        }
-
-        if (direction.sqrMagnitude < 0.0001f)
-        {
-            // A salvo, o acorralado: si tengo al enemigo encima, me defiendo
-            if (visible != null)
-            {
-                Face(visible.transform.position);
-                unit.TryAttack(visible);
-            }
-            return;
-        }
-
-        Move(direction, fleeSpeed);
+        fsm.SetState(newState);
     }
 
     private void HandleDamaged(Unit attacker)
     {
         if (attacker == null || attacker.IsDead) return;
         if (currentState != BoidState.Follow) return;
-        if (Time.time < ignoreEnemiesUntil || !WithinLeash()) return;
+        if (Time.time < IgnoreEnemiesUntil || !WithinLeash()) return;
 
         // Me pegaron y no lo veia: voy hacia el agresor
-        lastKnownPos = attacker.transform.position;
-        ChangeState(BoidState.Chase);
+        LastKnownPos = attacker.transform.position;
+        SetState(BoidState.Chase);
     }
 
     // ---------- Huida ----------
 
     /// Amenaza = enemigo visible, o si no el ultimo que me pego hace poco.
-    private bool TryGetThreat(out Vector3 position, out Unit visible)
+    public bool TryGetThreat(out Vector3 position, out Unit visible)
     {
         visible = unit.FindVisibleEnemy();
         if (visible != null)
@@ -303,71 +159,19 @@ public class Boid : MonoBehaviour
         return false;
     }
 
-    private void PickFleeNode(Vector3 threat)
+    /// Elige el nodo mas conveniente para huir y arma el camino. Devuelve false si no hay.
+    public bool TryPickFleeNode(Vector3 threat, out Vector3 point)
     {
+        point = Vector3.zero;
+
         NodeScript node = NodosManager.Instance.GetFleeNode(transform.position, threat, fleeSearchRadius, hiddenBonus);
-        if (node == null) return;
+        if (node == null) return false;
 
-        Vector3 point = node.transform.position;
-        if (mover.GoTo(point))
-        {
-            fleeTarget = point;
-            haveFleeTarget = true;
-        }
+        point = node.transform.position;
+        return mover.GoTo(point);
     }
 
-    // ---------- Follow (Arrive + Separation) ----------
-
-    private void FollowLeader()
-    {
-        if (leader == null) return;
-
-        Vector3 leaderPos = leader.transform.position;
-        leaderPos.y = transform.position.y;
-
-        Vector3 steer;
-
-        if (fov.HasLineOfSight(leaderPos))
-        {
-            // Lo veo: Leader Following directo
-            mover.Clear();
-            steer = Arrive(leaderPos);
-        }
-        else
-        {
-            // Hay una pared en el medio: Theta*
-            RepathToLeader(leaderPos);
-            steer = mover.NextDirection();
-        }
-
-        Move(steer, speed);
-    }
-
-    private void RepathToLeader(Vector3 leaderPos)
-    {
-        repathTimer -= Time.deltaTime;
-        if (repathTimer > 0f) return;
-
-        bool leaderMoved = Vector3.Distance(leaderPos, lastPathTarget) > repathMinMove;
-        if (mover.HasPath && !leaderMoved) return;
-
-        repathTimer = repathInterval;
-        lastPathTarget = leaderPos;
-        mover.GoTo(leaderPos);
-    }
-
-    private Vector3 Arrive(Vector3 target)
-    {
-        Vector3 toTarget = target - transform.position;
-        toTarget.y = 0f;
-        float distance = toTarget.magnitude;
-
-        if (distance <= stopDistance) return Vector3.zero;
-
-        float range = Mathf.Max(0.01f, slowDistance - stopDistance);
-        float t = Mathf.Clamp01((distance - stopDistance) / range);
-        return toTarget.normalized * t;
-    }
+    // ---------- Separation ----------
 
     private Vector3 Separation()
     {
@@ -406,13 +210,13 @@ public class Boid : MonoBehaviour
 
     // ---------- Movimiento ----------
 
-    private bool WithinLeash()
+    public bool WithinLeash()
     {
         if (leader == null) return true;
         return FlatDistance(transform.position, leader.transform.position) <= chaseLeash;
     }
 
-    private void Move(Vector3 steer, float moveSpeed)
+    public void Move(Vector3 steer, float moveSpeed)
     {
         // Direccion deseada = steering + separacion, esquivando obstaculos chicos
         Vector3 desired = Avoid(steer + Separation() * separationWeight);
@@ -451,7 +255,7 @@ public class Boid : MonoBehaviour
         return Physics.Raycast(transform.position, desired.normalized, distance, fov.obstacleMask);
     }
 
-    private void Face(Vector3 point)
+    public void Face(Vector3 point)
     {
         Vector3 direction = point - transform.position;
         direction.y = 0f;
@@ -461,7 +265,7 @@ public class Boid : MonoBehaviour
         transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * Time.deltaTime);
     }
 
-    private static float FlatDistance(Vector3 a, Vector3 b)
+    public static float FlatDistance(Vector3 a, Vector3 b)
     {
         a.y = 0f;
         b.y = 0f;

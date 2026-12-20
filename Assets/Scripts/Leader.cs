@@ -42,15 +42,16 @@ public class Leader : MonoBehaviour
 
     public LeaderState currentState = LeaderState.Idle;
 
+    private FSM<LeaderState> fsm;
     private Unit unit;
     private VistaNpc fov;
     private PathMover mover;
 
-    private Vector3 lastKnownPos;
-    private float graceUntil;
-    private float searchTimer;
-    private float idleTimer;
-    private float repathTimer;
+    // Lo que usan los estados
+    public Unit Unit => unit;
+    public PathMover Mover => mover;
+    public Vector3 LastKnownPos { get; set; }
+    public float GraceUntil { get; set; }
 
     private void Awake()
     {
@@ -61,6 +62,17 @@ public class Leader : MonoBehaviour
 
         unit.autoAttack = false;
         unit.OnDamaged += HandleDamaged;
+
+        fsm = new FSM<LeaderState>();
+        fsm.AddState(LeaderState.Idle, new LeaderIdle(this));
+        fsm.AddState(LeaderState.MoveToPoint, new LeaderMove(this));
+        fsm.AddState(LeaderState.Chase, new LeaderChase(this));
+        fsm.AddState(LeaderState.Attack, new LeaderAttack(this));
+    }
+
+    private void Start()
+    {
+        SetState(LeaderState.Idle);
     }
 
     private void OnDestroy()
@@ -75,137 +87,13 @@ public class Leader : MonoBehaviour
         if (controlledByUser && Input.GetMouseButtonDown(0))
             HandleClick();
 
-        switch (currentState)
-        {
-            case LeaderState.Idle: UpdateIdle(); break;
-            case LeaderState.MoveToPoint: UpdateMoveToPoint(); break;
-            case LeaderState.Chase: UpdateChase(); break;
-            case LeaderState.Attack: UpdateAttack(); break;
-        }
+        fsm.StateUpdate();
     }
 
-    // ---------- FSM ----------
-
-    private void ChangeState(LeaderState newState)
+    public void SetState(LeaderState newState)
     {
         currentState = newState;
-
-        switch (newState)
-        {
-            case LeaderState.Idle:
-                idleTimer = 0f;
-                mover.Clear();
-                break;
-
-            case LeaderState.Chase:
-                searchTimer = 0f;
-                repathTimer = repathInterval;
-                mover.GoTo(lastKnownPos);
-                break;
-        }
-    }
-
-    private void UpdateIdle()
-    {
-        Unit enemy = unit.FindVisibleEnemy();
-        if (enemy != null)
-        {
-            lastKnownPos = enemy.transform.position;
-            ChangeState(LeaderState.Chase);
-            return;
-        }
-
-        if (!controlledByUser && wanderWhenIdle)
-        {
-            idleTimer += Time.deltaTime;
-            if (idleTimer >= wanderWaitTime)
-                Wander();
-        }
-    }
-
-    private void UpdateMoveToPoint()
-    {
-        if (Time.time >= graceUntil)
-        {
-            Unit enemy = unit.FindVisibleEnemy();
-            if (enemy != null)
-            {
-                lastKnownPos = enemy.transform.position;
-                ChangeState(LeaderState.Chase);
-                return;
-            }
-        }
-
-        Vector3 direction = mover.NextDirection();
-        if (direction.sqrMagnitude < 0.0001f)
-        {
-            ChangeState(LeaderState.Idle);
-            return;
-        }
-
-        Move(direction, speed);
-    }
-
-    private void UpdateChase()
-    {
-        Unit visible = unit.FindVisibleEnemy();
-
-        if (visible != null)
-        {
-            lastKnownPos = visible.transform.position;
-            searchTimer = 0f;
-
-            if (unit.InAttackRange(visible))
-            {
-                ChangeState(LeaderState.Attack);
-                return;
-            }
-
-            repathTimer -= Time.deltaTime;
-            if (repathTimer <= 0f)
-            {
-                repathTimer = repathInterval;
-                mover.GoTo(lastKnownPos);
-            }
-        }
-
-        Vector3 direction = mover.NextDirection();
-
-        if (direction.sqrMagnitude < 0.0001f)
-        {
-            if (visible != null) return;
-
-            // Llegue a donde lo vi por ultima vez y no hay nadie: miro alrededor y vuelvo a Idle
-            searchTimer += Time.deltaTime;
-            transform.Rotate(0f, searchTurnSpeed * Time.deltaTime, 0f);
-            if (searchTimer >= searchTime)
-                ChangeState(LeaderState.Idle);
-            return;
-        }
-
-        Move(direction, chaseSpeed);
-    }
-
-    private void UpdateAttack()
-    {
-        Unit enemy = unit.FindVisibleEnemy();
-
-        if (enemy == null)
-        {
-            ChangeState(LeaderState.Chase);
-            return;
-        }
-
-        lastKnownPos = enemy.transform.position;
-
-        if (!unit.InAttackRange(enemy))
-        {
-            ChangeState(LeaderState.Chase);
-            return;
-        }
-
-        Face(enemy.transform.position);
-        unit.TryAttack(enemy);
+        fsm.SetState(newState);
     }
 
     // ---------- Eventos / ordenes ----------
@@ -214,12 +102,12 @@ public class Leader : MonoBehaviour
     {
         if (attacker == null || attacker.IsDead) return;
         if (currentState == LeaderState.Chase || currentState == LeaderState.Attack) return;
-        if (Time.time < graceUntil) return;
-        if (unit.FindVisibleEnemy() != null) return; // el Update se encarga
+        if (Time.time < GraceUntil) return;
+        if (unit.FindVisibleEnemy() != null) return; // el estado se encarga
 
         // Me pegaron y no veo a nadie: voy hacia donde esta el agresor
-        lastKnownPos = attacker.transform.position;
-        ChangeState(LeaderState.Chase);
+        LastKnownPos = attacker.transform.position;
+        SetState(LeaderState.Chase);
     }
 
     private void HandleClick()
@@ -239,25 +127,25 @@ public class Leader : MonoBehaviour
         // Sin camino posible: no me muevo
         if (!mover.GoTo(point)) return;
 
-        graceUntil = Time.time + orderGraceTime;
-        currentState = LeaderState.MoveToPoint;
+        GraceUntil = Time.time + orderGraceTime;
+        SetState(LeaderState.MoveToPoint);
     }
 
-    private void Wander()
+    /// Va a un nodo al azar. Devuelve false si no pudo.
+    public bool Wander()
     {
-        idleTimer = 0f;
-
         NodeScript node = NodosManager.Instance.GetRandomNode();
-        if (node == null) return;
-        if (!mover.GoTo(node.transform.position)) return;
+        if (node == null) return false;
+        if (!mover.GoTo(node.transform.position)) return false;
 
-        graceUntil = 0f;
-        currentState = LeaderState.MoveToPoint;
+        GraceUntil = 0f;
+        SetState(LeaderState.MoveToPoint);
+        return true;
     }
 
     // ---------- Movimiento ----------
 
-    private void Move(Vector3 direction, float moveSpeed)
+    public void Move(Vector3 direction, float moveSpeed)
     {
         // Obstacle Avoidance: corrijo la direccion para esquivar obstaculos chicos
         Vector3 adjusted = avoidance.Adjust(transform.position, direction);
@@ -277,7 +165,7 @@ public class Leader : MonoBehaviour
         return Physics.Raycast(transform.position, direction.normalized, distance, fov.obstacleMask);
     }
 
-    private void Face(Vector3 point)
+    public void Face(Vector3 point)
     {
         Vector3 direction = point - transform.position;
         direction.y = 0f;
